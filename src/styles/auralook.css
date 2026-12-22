@@ -1,0 +1,542 @@
+:root {
+  --font-sans: "Segoe UI Variable", "PingFang SC", "Microsoft YaHei UI", -apple-system, BlinkMacSystemFont, sans-serif;
+  --ease-mac: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.16, 1, 0.3, 1);
+  --surface-canvas: rgba(16, 17, 20, 0.94);
+  --surface-gallery: rgba(20, 21, 25, 0.96);
+  --surface-glass: rgba(26, 28, 34, 0.62);
+  --border-hairline: rgba(255, 255, 255, 0.08);
+  --text-primary: rgba(255, 255, 255, 0.92);
+  --text-secondary: rgba(255, 255, 255, 0.54);
+  --text-muted: rgba(255, 255, 255, 0.32);
+  --accent-glacier: #9ec5ff;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: transparent;
+  font-family: var(--font-sans);
+  color: var(--text-primary);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Custom minimal macOS-like scrollbar */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.28);
+}
+
+/* Main window frameless shell */
+.al-shell {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--surface-canvas);
+  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.08);
+}
+
+/* Adaptive minimal titlebar: ultra-slim 26px, blends with current photo edge */
+.al-titlebar {
+  position: relative;
+  z-index: 40;
+  height: 26px;
+  min-height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 6px 0 12px;
+  backdrop-filter: blur(24px) saturate(140%);
+  -webkit-backdrop-filter: blur(24px) saturate(140%);
+  transition: background-color 420ms var(--ease-mac), border-color 420ms var(--ease-mac), color 420ms var(--ease-mac);
+}
+
+.al-titlebar-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  opacity: 0.42;
+  transition: opacity 220ms var(--ease-mac);
+}
+
+.al-titlebar.is-immersive .al-titlebar-left {
+  opacity: 0;
+}
+
+.al-titlebar:hover .al-titlebar-left {
+  opacity: 0.9;
+}
+
+.al-titlebar-name {
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 42vw;
+}
+
+.al-titlebar-meta {
+  font-size: 10px;
+  opacity: 0.62;
+  white-space: nowrap;
+}
+
+.al-titlebar-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.al-titlebar-aux {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  opacity: 0;
+  transition: opacity 220ms var(--ease-mac);
+}
+
+.al-titlebar:hover .al-titlebar-aux {
+  opacity: 0.85;
+}
+
+.al-icon-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  width: 22px;
+  height: 20px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  color: inherit;
+  transition: background-color 160ms ease, color 160ms ease, opacity 160ms ease, transform 160ms ease;
+}
+
+.al-icon-btn:hover {
+  background: var(--al-hover-bg, rgba(255, 255, 255, 0.14));
+}
+
+.al-close-btn {
+  opacity: 0.36;
+}
+
+.al-titlebar:hover .al-close-btn {
+  opacity: 0.82;
+}
+
+.al-close-btn:hover {
+  opacity: 1 !important;
+  background: rgba(235, 77, 75, 0.28) !important;
+}
+
+/* Smooth view-switch spring animations (Viewer <-> Masonry) */
+.al-stage-container {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  overflow: hidden;
+}
+
+.al-view-layer {
+  position: absolute;
+  inset: 0;
+  transition: transform 300ms cubic-bezier(0.2, 0.9, 0.25, 1), opacity 220ms var(--ease-mac);
+  will-change: transform, opacity;
+}
+
+.al-view-layer.is-active {
+  opacity: 1;
+  transform: scale(1);
+  pointer-events: auto;
+  z-index: 2;
+}
+
+.al-view-layer.is-shrunk-out {
+  opacity: 0;
+  transform: scale(0.9);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.al-view-layer.is-zoomed-bg {
+  opacity: 0;
+  transform: scale(1.04);
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* Subtle floating HUD toast (zoom level, ±5s, frame step, mode hint) */
+.al-hud-pill {
+  position: absolute;
+  left: 50%;
+  bottom: 28px;
+  transform: translateX(-50%);
+  z-index: 50;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(18, 20, 26, 0.68);
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  border: 0.5px solid rgba(255, 255, 255, 0.14);
+  color: rgba(255, 255, 255, 0.92);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.38);
+  pointer-events: none;
+  animation: al-hud-in 200ms var(--ease-spring);
+}
+
+@keyframes al-hud-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 6px) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+}
+
+/* Subtle edge navigation arrows on hover */
+.al-nav-arrow {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 20;
+  width: 38px;
+  height: 54px;
+  border-radius: 12px;
+  border: 0.5px solid rgba(255, 255, 255, 0.1);
+  background: rgba(16, 18, 24, 0.36);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  color: rgba(255, 255, 255, 0.85);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 200ms var(--ease-mac), background-color 180ms ease, transform 180ms var(--ease-mac);
+}
+
+.al-viewer-root:hover .al-nav-arrow {
+  opacity: 0.72;
+}
+
+.al-nav-arrow:hover {
+  opacity: 1 !important;
+  background: rgba(24, 26, 34, 0.68);
+  transform: translateY(-50%) scale(1.04);
+}
+
+.al-nav-arrow.left {
+  left: 14px;
+}
+
+.al-nav-arrow.right {
+  right: 14px;
+}
+
+/* Quick Look pure floating macOS desktop preview — ZERO box, ZERO frame */
+.al-ql-root {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: transparent;
+}
+
+.al-ql-floating-img {
+  display: block;
+  max-width: 78vw;
+  max-height: 78vh;
+  border-radius: 8px;
+  object-fit: contain;
+  box-shadow:
+    0 26px 76px rgba(0, 0, 0, 0.46),
+    0 6px 20px rgba(0, 0, 0, 0.24);
+  transform-origin: center center;
+  will-change: transform;
+  animation: al-ql-pop 170ms var(--ease-spring);
+}
+
+.al-ql-floating-video {
+  width: min(76vw, 1080px);
+  height: min(76vh, 680px);
+  border-radius: 10px;
+  overflow: hidden;
+  background: transparent;
+  box-shadow:
+    0 26px 76px rgba(0, 0, 0, 0.5),
+    0 6px 20px rgba(0, 0, 0, 0.26);
+  animation: al-ql-pop 170ms var(--ease-spring);
+}
+
+@keyframes al-ql-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* Video floating minimal controls */
+.al-video-controls {
+  position: absolute;
+  left: 50%;
+  bottom: 20px;
+  transform: translateX(-50%);
+  width: min(680px, calc(100% - 48px));
+  padding: 10px 16px;
+  border-radius: 14px;
+  background: rgba(16, 18, 24, 0.62);
+  backdrop-filter: blur(24px) saturate(160%);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  border: 0.5px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.42);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  transition: opacity 260ms var(--ease-mac), transform 260ms var(--ease-mac);
+}
+
+.al-video-controls.is-hidden {
+  opacity: 0;
+  transform: translate(-50%, 10px);
+  pointer-events: none;
+}
+
+.al-scrubber {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.2);
+  outline: none;
+  cursor: pointer;
+}
+
+.al-scrubber::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 0 8px rgba(0, 0, 0, 0.45);
+  transition: transform 140ms ease;
+}
+
+.al-scrubber::-webkit-slider-thumb:hover {
+  transform: scale(1.22);
+}
+
+/* Eagle / Pinterest style Masonry Gallery */
+.al-gallery-root {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface-gallery);
+}
+
+.al-gallery-toolbar {
+  height: 46px;
+  min-height: 46px;
+  padding: 0 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-bottom: 0.5px solid rgba(255, 255, 255, 0.06);
+  background: rgba(22, 23, 28, 0.8);
+  backdrop-filter: blur(20px);
+}
+
+.al-pill-group {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 0.5px solid rgba(255, 255, 255, 0.06);
+}
+
+.al-pill-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.58);
+  font-size: 11.5px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  transition: background-color 160ms ease, color 160ms ease;
+}
+
+.al-pill-btn:hover {
+  color: rgba(255, 255, 255, 0.88);
+}
+
+.al-pill-btn.active {
+  background: rgba(255, 255, 255, 0.13);
+  color: rgba(255, 255, 255, 0.96);
+}
+
+.al-gallery-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  position: relative;
+}
+
+.al-masonry-card {
+  position: absolute;
+  border-radius: 10px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.04);
+  cursor: pointer;
+  transition: transform 200ms var(--ease-mac), box-shadow 200ms var(--ease-mac);
+  will-change: transform;
+}
+
+.al-masonry-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.42), 0 0 0 1px rgba(255, 255, 255, 0.18);
+  z-index: 4;
+}
+
+.al-masonry-card.is-selected {
+  box-shadow: 0 0 0 2px var(--accent-glacier), 0 14px 34px rgba(0, 0, 0, 0.48);
+  z-index: 5;
+}
+
+.al-card-overlay {
+  position: absolute;
+  inset: auto 0 0 0;
+  padding: 22px 10px 8px;
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.72), transparent);
+  opacity: 0;
+  transition: opacity 180ms ease;
+  pointer-events: none;
+}
+
+.al-masonry-card:hover .al-card-overlay,
+.al-masonry-card.is-selected .al-card-overlay {
+  opacity: 1;
+}
+
+.al-card-badge {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(12, 14, 18, 0.62);
+  backdrop-filter: blur(12px);
+  border: 0.5px solid rgba(255, 255, 255, 0.14);
+  font-size: 10.5px;
+  color: rgba(255, 255, 255, 0.9);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* Audio frosted card */
+.al-audio-card {
+  width: min(440px, calc(100vw - 96px));
+  padding: 24px 26px;
+  border-radius: 20px;
+  background: linear-gradient(150deg, rgba(36, 40, 52, 0.76), rgba(18, 20, 28, 0.84));
+  backdrop-filter: blur(28px) saturate(160%);
+  -webkit-backdrop-filter: blur(28px) saturate(160%);
+  border: 0.75px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 28px 64px rgba(0, 0, 0, 0.48);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+
+/* Welcome empty state */
+.al-welcome {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  padding: 36px;
+  background:
+    radial-gradient(circle at 50% 28%, rgba(130, 170, 255, 0.1), transparent 55%),
+    var(--surface-canvas);
+}
+
+.al-primary-btn {
+  appearance: none;
+  border: 0.75px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(16px);
+  color: rgba(255, 255, 255, 0.94);
+  padding: 9px 18px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  transition: background-color 180ms ease, transform 180ms var(--ease-mac), border-color 180ms ease;
+}
+
+.al-primary-btn:hover {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.28);
+  transform: translateY(-1px);
+}

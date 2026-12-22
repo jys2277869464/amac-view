@@ -1,10 +1,12 @@
+mod doc_preview;
 mod media_fs;
 mod thumb_cache;
 mod win_explorer;
 mod win_glass;
 mod win_hook;
 
-use media_fs::{build_payload_for_path, is_supported_media_path, DirectoryPayload};
+use doc_preview::{BinaryPreviewResult, FolderPreviewResult, TextPreviewResult};
+use media_fs::{build_payload_for_path, build_payload_for_quicklook, DirectoryPayload};
 use parking_lot::Mutex;
 use std::path::PathBuf;
 use std::process::Command;
@@ -66,12 +68,8 @@ fn trigger_quicklook_from_explorer(app: &AppHandle) {
         return;
     };
 
-    if !is_supported_media_path(&selection.selected_file) {
-        return;
-    }
-
     let Ok(payload) =
-        build_payload_for_path(&selection.selected_file, Some(selection.ordered_files))
+        build_payload_for_quicklook(&selection.selected_file, Some(selection.ordered_files))
     else {
         return;
     };
@@ -109,8 +107,10 @@ fn pick_media_file(state: State<'_, AppState>) -> Result<Option<DirectoryPayload
         .add_filter(
             "媒体文件 (图片/视频/音频)",
             &[
-                "png", "jpg", "jpeg", "webp", "gif", "bmp", "svg", "avif", "mp4", "webm", "mov",
-                "mkv", "m4v", "avi", "mp3", "wav", "flac", "m4a", "ogg", "aac",
+                "png", "jpg", "jpeg", "jfif", "webp", "gif", "bmp", "svg", "avif", "ico", "tif",
+                "tiff", "heic", "heif", "psd", "tga", "exr", "hdr", "dds", "qoi", "jxl", "jp2",
+                "raw", "cr2", "cr3", "nef", "arw", "dng", "mp4", "webm", "mov", "mkv", "m4v",
+                "avi", "wmv", "flv", "ts", "mp3", "wav", "flac", "m4a", "ogg", "aac", "opus",
             ],
         )
         .pick_file();
@@ -143,10 +143,19 @@ fn get_initial_payload(mode: String, state: State<'_, AppState>) -> Option<Direc
 }
 
 #[tauri::command]
-fn hide_quicklook(app: AppHandle) {
+fn hide_quicklook(app: AppHandle, active_path: Option<String>) {
     if let Some(ql) = app.get_webview_window("quicklook") {
         let _ = ql.hide();
         let _ = ql.emit("auralook://close-quicklook", ());
+    }
+    if let Some(path) = active_path {
+        if !path.is_empty() {
+            std::thread::spawn(move || {
+                // Wait briefly for Quick Look window to hide and focus to return to Explorer/Desktop
+                std::thread::sleep(std::time::Duration::from_millis(35));
+                win_explorer::sync_explorer_selection(&PathBuf::from(path), true);
+            });
+        }
     }
 }
 
@@ -156,16 +165,81 @@ fn promote_quicklook_to_main(app: AppHandle, path: String, open_masonry: Option<
         let _ = ql.hide();
         let _ = ql.emit("auralook://close-quicklook", ());
     }
-    let existing_order = app
-        .try_state::<AppState>()
-        .and_then(|s| s.quicklook_payload.lock().clone())
-        .map(|p| p.items.into_iter().map(|i| PathBuf::from(i.path)).collect());
+    let target = PathBuf::from(&path);
+    let is_dir = target.is_dir();
+    let existing_order = if is_dir {
+        None
+    } else {
+        app.try_state::<AppState>()
+            .and_then(|s| s.quicklook_payload.lock().clone())
+            .map(|p| p.items.into_iter().map(|i| PathBuf::from(i.path)).collect())
+    };
     dispatch_open_main(
         &app,
-        PathBuf::from(path),
+        target,
         existing_order,
-        open_masonry.unwrap_or(false),
+        open_masonry.unwrap_or(false) || is_dir,
     );
+}
+
+#[tauri::command]
+async fn sync_explorer_selection(path: String, with_focus: Option<bool>) -> bool {
+    let focus = with_focus.unwrap_or(false);
+    tauri::async_runtime::spawn_blocking(move || {
+        win_explorer::sync_explorer_selection(&PathBuf::from(path), focus)
+    })
+    .await
+    .unwrap_or(false)
+}
+
+#[tauri::command]
+async fn get_image_preview(path: String) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        thumb_cache::get_or_create_image_preview(&PathBuf::from(path))
+    })
+    .await
+    .map_err(|e| format!("预览解码任务异常: {e}"))?
+}
+
+#[tauri::command]
+async fn read_text_preview(path: String) -> Result<TextPreviewResult, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        doc_preview::read_text_preview(&PathBuf::from(path))
+    })
+    .await
+    .map_err(|e| format!("文本读取任务异常: {e}"))?
+}
+
+#[tauri::command]
+async fn read_binary_base64(path: String) -> Result<BinaryPreviewResult, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        doc_preview::read_binary_base64(&PathBuf::from(path))
+    })
+    .await
+    .map_err(|e| format!("文档读取任务异常: {e}"))?
+}
+
+#[tauri::command]
+async fn read_docx_html(path: String) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        doc_preview::read_docx_html(&PathBuf::from(path))
+    })
+    .await
+    .map_err(|e| format!("Word 解析任务异常: {e}"))?
+}
+
+#[tauri::command]
+async fn inspect_folder_preview(path: String) -> Result<FolderPreviewResult, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        doc_preview::inspect_folder_preview(&PathBuf::from(path))
+    })
+    .await
+    .map_err(|e| format!("文件夹读取任务异常: {e}"))?
+}
+
+#[tauri::command]
+fn open_with_default_app(path: String) -> Result<(), String> {
+    doc_preview::open_with_default_app(&PathBuf::from(path))
 }
 
 #[tauri::command]
@@ -449,6 +523,18 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
+fn bring_window_to_front(win: &tauri::WebviewWindow) {
+    let _ = win.show();
+    let _ = win.unminimize();
+    let _ = win.set_always_on_top(true);
+    let _ = win.set_focus();
+    let win_clone = win.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(80));
+        let _ = win_clone.set_always_on_top(false);
+    });
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -457,9 +543,7 @@ pub fn run() {
                 let is_dir = path.is_dir();
                 dispatch_open_main(app, path, None, is_dir);
             } else if let Some(win) = app.get_webview_window("main") {
-                let _ = win.show();
-                let _ = win.unminimize();
-                let _ = win.set_focus();
+                bring_window_to_front(&win);
             }
         }))
         .manage(AppState {
@@ -478,6 +562,13 @@ pub fn run() {
             set_quicklook_enabled,
             hide_main_to_tray,
             get_image_thumbnail,
+            get_image_preview,
+            sync_explorer_selection,
+            read_text_preview,
+            read_binary_base64,
+            read_docx_html,
+            inspect_folder_preview,
+            open_with_default_app,
             probe_video_meta,
             clear_thumb_cache,
             get_ffmpeg_available,
@@ -496,6 +587,8 @@ pub fn run() {
                 win_glass::apply_window_aesthetics(&main_win, false);
                 if silent_launch {
                     let _ = main_win.hide();
+                } else {
+                    bring_window_to_front(&main_win);
                 }
                 let main_clone = main_win.clone();
                 main_win.on_window_event(move |event| {
@@ -535,7 +628,11 @@ pub fn run() {
                 }
             }
 
-            let _ = setup_tray(&handle);
+            if setup_tray(&handle).is_err() {
+                if let Some(main_win) = app.get_webview_window("main") {
+                    bring_window_to_front(&main_win);
+                }
+            }
 
             let hook_handle = handle.clone();
             win_hook::start_explorer_space_hook(move || {

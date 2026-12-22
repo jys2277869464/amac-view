@@ -1,26 +1,33 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { LayoutGrid } from "lucide-react";
-import type { DirectoryPayload } from "../core/mediaTypes";
+import { isBrowserNativeImageExt, type DirectoryPayload } from "../core/mediaTypes";
 import { ImagePreloader } from "../core/imagePreloader";
+import { useResolvedImageSrc } from "../core/useResolvedImageSrc";
 import {
   getInitialPayload,
   hideQuickLookCmd,
   listenEvent,
   mediaFileUrl,
+  openWithDefaultAppCmd,
   promoteQuickLookToMainCmd,
 } from "../core/tauriBridge";
 import { AudioCard } from "./AudioCard";
+import { DocxPreviewCard } from "./DocxPreviewCard";
+import { FolderPreviewCard } from "./FolderPreviewCard";
+import { PdfPreviewCard } from "./PdfPreviewCard";
+import { TextPreviewCard } from "./TextPreviewCard";
+import { UnknownFileCard } from "./UnknownFileCard";
 import { VideoStage } from "./VideoStage";
 
 const MIN_QL_SCALE = 0.22;
 const MAX_QL_SCALE = 12;
 
 /**
- * Pure desktop floating Quick Look overlay:
- * Spans the active monitor transparently with whisper-soft frosted desktop blur behind it.
- * ONLY the image/video/audio itself floats in mid-air with ZERO frame or box.
- * Exit effortlessly via Space (all media types), right-click anywhere, click outside, or Esc.
- * Mouse wheel zooms the floating image freely right over the desktop; double-click promotes to Main Window.
+ * Pure desktop floating Quick Look overlay (macOS parity):
+ * - Images/Videos/Audio float borderlessly over whisper-soft frosted desktop blur.
+ * - TXT/Code, Markdown, PDF, Word (.docx), Folders, and Unknown files open in sleek frosted glass cards.
+ * - Navigating with arrow keys synchronizes the real Windows Explorer / Desktop selection in real time,
+ *   so dismissing Quick Look leaves the Explorer highlight right on the item you navigated to.
  */
 export const QuickLookOverlay: React.FC = () => {
   const [payload, setPayload] = useState<DirectoryPayload | null>(null);
@@ -57,12 +64,19 @@ export const QuickLookOverlay: React.FC = () => {
     hudTimerRef.current = window.setTimeout(() => setHud(null), 900);
   }, []);
 
+  const currentItem = payload?.items[index] ?? null;
+  const resolvedImage = useResolvedImageSrc(
+    currentItem?.kind === "image" ? currentItem.path : null,
+    currentItem?.kind === "image" ? currentItem.ext : null,
+  );
+
   const dismiss = useCallback(() => {
+    const activePath = currentItem?.path ?? null;
     setPayload(null);
     setScale(1);
     setOffset({ x: 0, y: 0 });
-    void hideQuickLookCmd();
-  }, []);
+    void hideQuickLookCmd(activePath);
+  }, [currentItem?.path]);
 
   useEffect(() => {
     void getInitialPayload("quicklook").then((p) => {
@@ -99,13 +113,13 @@ export const QuickLookOverlay: React.FC = () => {
     };
   }, []);
 
-  const currentItem = payload?.items[index] ?? null;
-
   useEffect(() => {
     setScale(1);
     setOffset({ x: 0, y: 0 });
     if (!payload) return;
-    const urls = payload.items.map((it) => (it.kind === "image" ? mediaFileUrl(it.path) : ""));
+    const urls = payload.items.map((it) =>
+      it.kind === "image" && isBrowserNativeImageExt(it.ext) ? mediaFileUrl(it.path) : "",
+    );
     preloader.preloadNeighbors(urls, index, 2);
   }, [currentItem?.path, payload, index, preloader]);
 
@@ -130,7 +144,17 @@ export const QuickLookOverlay: React.FC = () => {
       }
       if (e.key === "Enter") {
         e.preventDefault();
-        void promoteQuickLookToMainCmd(currentItem.path);
+        if (
+          currentItem.kind === "image" ||
+          currentItem.kind === "video" ||
+          currentItem.kind === "audio" ||
+          currentItem.kind === "folder"
+        ) {
+          void promoteQuickLookToMainCmd(currentItem.path, currentItem.kind === "folder");
+        } else {
+          void openWithDefaultAppCmd(currentItem.path);
+          dismiss();
+        }
         return;
       }
       if (e.key === "0" && currentItem.kind === "image") {
@@ -140,6 +164,12 @@ export const QuickLookOverlay: React.FC = () => {
         showHud("100%");
         return;
       }
+
+      const isScrollableDoc =
+        currentItem.kind === "text" ||
+        currentItem.kind === "markdown" ||
+        currentItem.kind === "pdf" ||
+        currentItem.kind === "docx";
 
       if (currentItem.kind === "video") {
         if (e.key === "ArrowLeft" || e.code === "Numpad4") {
@@ -171,6 +201,15 @@ export const QuickLookOverlay: React.FC = () => {
           e.preventDefault();
           stepItem(1);
           return;
+        }
+      } else if (isScrollableDoc) {
+        // Keep ArrowUp/ArrowDown free for scrolling long documents; ArrowLeft/ArrowRight navigate items
+        if (e.key === "ArrowLeft") {
+          e.preventDefault();
+          stepItem(-1);
+        } else if (e.key === "ArrowRight") {
+          e.preventDefault();
+          stepItem(1);
         }
       } else {
         if (e.key === "ArrowLeft" || e.key === "ArrowUp" || e.key === "PageUp") {
@@ -218,6 +257,16 @@ export const QuickLookOverlay: React.FC = () => {
     return <div className="al-ql-root" />;
   }
 
+  const isVisualMedia =
+    currentItem.kind === "image" ||
+    currentItem.kind === "video" ||
+    currentItem.kind === "audio";
+
+  const visualMediaCount =
+    payload?.items.filter(
+      (i) => i.kind === "image" || i.kind === "video" || i.kind === "audio",
+    ).length ?? 0;
+
   return (
     <div
       className="al-ql-root"
@@ -244,41 +293,53 @@ export const QuickLookOverlay: React.FC = () => {
       onMouseLeave={() => setDragging(false)}
     >
       {currentItem.kind === "image" && (
-        <img
-          src={mediaFileUrl(currentItem.path)}
-          alt={currentItem.name}
-          className="al-ql-floating-img"
-          draggable={false}
-          onClick={(e) => e.stopPropagation()}
-          onMouseDown={(e) => {
-            if (e.button === 1) {
-              // Middle-click resets zoom cleanly
-              e.preventDefault();
-              setScale(1);
-              setOffset({ x: 0, y: 0 });
-              showHud("100%");
-              return;
-            }
-            if (e.button !== 0) return;
-            e.stopPropagation();
-            setDragging(true);
-            dragRef.current = {
-              x: e.clientX,
-              y: e.clientY,
-              ox: offset.x,
-              oy: offset.y,
-            };
-          }}
-          onDoubleClick={(e) => {
-            e.stopPropagation();
-            void promoteQuickLookToMainCmd(currentItem.path);
-          }}
-          style={{
-            transform: `translate3d(${offset.x}px, ${offset.y}px, 0) scale(${scale})`,
-            transition: dragging ? "none" : "transform 120ms cubic-bezier(0.22, 1, 0.36, 1)",
-            cursor: dragging ? "grabbing" : "grab",
-          }}
-        />
+        <>
+          {resolvedImage.loading && (
+            <div className="al-ql-loading-pill" onClick={(e) => e.stopPropagation()}>
+              正在解码 {currentItem.ext.toUpperCase()} 高清图像...
+            </div>
+          )}
+          {!resolvedImage.loading && resolvedImage.error && (
+            <UnknownFileCard item={currentItem} />
+          )}
+          {resolvedImage.src && (
+            <img
+              src={resolvedImage.src}
+              alt={currentItem.name}
+              className="al-ql-floating-img"
+              draggable={false}
+              onClick={(e) => e.stopPropagation()}
+              onMouseDown={(e) => {
+                if (e.button === 1) {
+                  // Middle-click resets zoom cleanly
+                  e.preventDefault();
+                  setScale(1);
+                  setOffset({ x: 0, y: 0 });
+                  showHud("100%");
+                  return;
+                }
+                if (e.button !== 0) return;
+                e.stopPropagation();
+                setDragging(true);
+                dragRef.current = {
+                  x: e.clientX,
+                  y: e.clientY,
+                  ox: offset.x,
+                  oy: offset.y,
+                };
+              }}
+              onDoubleClick={(e) => {
+                e.stopPropagation();
+                void promoteQuickLookToMainCmd(currentItem.path);
+              }}
+              style={{
+                transform: `translate3d(${offset.x}px, ${offset.y}px, 0) scale(${scale})`,
+                transition: dragging ? "none" : "transform 120ms cubic-bezier(0.22, 1, 0.36, 1)",
+                cursor: dragging ? "grabbing" : "grab",
+              }}
+            />
+          )}
+        </>
       )}
 
       {currentItem.kind === "video" && (
@@ -307,59 +368,75 @@ export const QuickLookOverlay: React.FC = () => {
         </div>
       )}
 
-      {/* Auto-hiding minimal floating action pill so Masonry Gallery is always 1 click away */}
-      <div
-        onClick={(e) => e.stopPropagation()}
-        onMouseEnter={() => {
-          if (barTimerRef.current) window.clearTimeout(barTimerRef.current);
-          setBarVisible(true);
-        }}
-        style={{
-          position: "absolute",
-          bottom: 24,
-          left: "50%",
-          transform: `translate(-50%, ${barVisible ? "0px" : "8px"})`,
-          opacity: barVisible ? 1 : 0,
-          pointerEvents: barVisible ? "auto" : "none",
-          transition: "opacity 220ms ease, transform 220ms cubic-bezier(0.22, 1, 0.36, 1)",
-          display: "inline-flex",
-          alignItems: "center",
-          gap: 10,
-          padding: "5px 12px 5px 8px",
-          borderRadius: 999,
-          background: "rgba(18, 20, 26, 0.68)",
-          backdropFilter: "blur(22px) saturate(160%)",
-          WebkitBackdropFilter: "blur(22px) saturate(160%)",
-          border: "0.5px solid rgba(255, 255, 255, 0.16)",
-          boxShadow: "0 14px 36px rgba(0, 0, 0, 0.44)",
-          zIndex: 40,
-        }}
-      >
-        <button
-          type="button"
-          onClick={() => void promoteQuickLookToMainCmd(currentItem.path, true)}
+      {(currentItem.kind === "text" || currentItem.kind === "markdown") && (
+        <TextPreviewCard item={currentItem} onHudMessage={showHud} />
+      )}
+
+      {currentItem.kind === "pdf" && (
+        <PdfPreviewCard item={currentItem} onHudMessage={showHud} />
+      )}
+
+      {currentItem.kind === "docx" && <DocxPreviewCard item={currentItem} />}
+
+      {currentItem.kind === "folder" && <FolderPreviewCard item={currentItem} />}
+
+      {currentItem.kind === "unknown" && <UnknownFileCard item={currentItem} />}
+
+      {/* Auto-hiding minimal floating action pill for visual media so Masonry Gallery is always 1 click away */}
+      {isVisualMedia && (
+        <div
+          onClick={(e) => e.stopPropagation()}
+          onMouseEnter={() => {
+            if (barTimerRef.current) window.clearTimeout(barTimerRef.current);
+            setBarVisible(true);
+          }}
           style={{
-            appearance: "none",
-            border: "none",
-            background: "rgba(255, 255, 255, 0.14)",
-            color: "rgba(255, 255, 255, 0.95)",
-            fontSize: 11.5,
-            fontWeight: 500,
-            padding: "4px 10px",
-            borderRadius: 999,
-            cursor: "pointer",
+            position: "absolute",
+            bottom: 24,
+            left: "50%",
+            transform: `translate(-50%, ${barVisible ? "0px" : "8px"})`,
+            opacity: barVisible ? 1 : 0,
+            pointerEvents: barVisible ? "auto" : "none",
+            transition: "opacity 220ms ease, transform 220ms cubic-bezier(0.22, 1, 0.36, 1)",
             display: "inline-flex",
             alignItems: "center",
-            gap: 6,
+            gap: 10,
+            padding: "5px 12px 5px 8px",
+            borderRadius: 999,
+            background: "rgba(18, 20, 26, 0.68)",
+            backdropFilter: "blur(22px) saturate(160%)",
+            WebkitBackdropFilter: "blur(22px) saturate(160%)",
+            border: "0.5px solid rgba(255, 255, 255, 0.16)",
+            boxShadow: "0 14px 36px rgba(0, 0, 0, 0.44)",
+            zIndex: 40,
           }}
         >
-          <LayoutGrid size={12} />
-          进入瀑布流图库 ({payload?.items.length ?? 1})
-        </button>
-        <span style={{ fontSize: 11, color: "rgba(255, 255, 255, 0.56)", whiteSpace: "nowrap" }}>
-          滚轮缩放 · 空格/右键收回
-        </span>
-      </div>
+          <button
+            type="button"
+            onClick={() => void promoteQuickLookToMainCmd(currentItem.path, true)}
+            style={{
+              appearance: "none",
+              border: "none",
+              background: "rgba(255, 255, 255, 0.14)",
+              color: "rgba(255, 255, 255, 0.95)",
+              fontSize: 11.5,
+              fontWeight: 500,
+              padding: "4px 10px",
+              borderRadius: 999,
+              cursor: "pointer",
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 6,
+            }}
+          >
+            <LayoutGrid size={12} />
+            进入瀑布流图库 ({visualMediaCount || 1})
+          </button>
+          <span style={{ fontSize: 11, color: "rgba(255, 255, 255, 0.56)", whiteSpace: "nowrap" }}>
+            滚轮缩放 · 方向键切图同步选框 · 空格/右键收回
+          </span>
+        </div>
+      )}
 
       {hud && <div className="al-hud-pill" style={{ bottom: 72 }}>{hud}</div>}
     </div>

@@ -1,7 +1,7 @@
 {
   "name": "auralook",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "AuraLook — macOS-inspired frameless glass Quick Look & Eagle-style masonry media viewer for Windows",
   "type": "module",
   "scripts": {
@@ -12,10 +12,12 @@
     "tauri": "tauri"
   },
   "dependencies": {
+    "@tauri-apps/api": "^2.5.0",
     "lucide-react": "^0.511.0",
+    "marked": "^18.4.2",
+    "pdfjs-dist": "^6.5.438",
     "react": "^19.1.0",
-    "react-dom": "^19.1.0",
-    "@tauri-apps/api": "^2.5.0"
+    "react-dom": "^19.1.0"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.5.0",

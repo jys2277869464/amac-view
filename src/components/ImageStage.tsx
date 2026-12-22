@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import type { AdaptiveBarTheme, MediaItem } from "../core/mediaTypes";
 import { DEFAULT_DARK_THEME, sampleTopEdgeTheme } from "../core/edgeColorSampler";
-import { mediaFileUrl } from "../core/tauriBridge";
+import { useResolvedImageSrc } from "../core/useResolvedImageSrc";
 
 interface ImageStageProps {
   item: MediaItem;
@@ -26,6 +26,7 @@ export const ImageStage: React.FC<ImageStageProps> = ({
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const [dragging, setDragging] = useState(false);
   const dragStartRef = useRef({ x: 0, y: 0, ox: 0, oy: 0 });
+  const resolved = useResolvedImageSrc(item.path, item.ext);
 
   useEffect(() => {
     setScale(1);
@@ -125,23 +126,33 @@ export const ImageStage: React.FC<ImageStageProps> = ({
         cursor: scale > 1.01 ? (dragging ? "grabbing" : "grab") : "default",
       }}
     >
-      <img
-        ref={imgRef}
-        src={mediaFileUrl(item.path)}
-        alt={item.name}
-        crossOrigin="anonymous"
-        draggable={false}
-        onLoad={handleLoad}
-        style={{
-          maxWidth: "100%",
-          maxHeight: "100%",
-          objectFit: "contain",
-          transform: `translate3d(${offset.x}px, ${offset.y}px, 0) scale(${scale}) rotate(${rotationDeg}deg)`,
-          transformOrigin: "center center",
-          transition: dragging ? "none" : "transform 150ms cubic-bezier(0.22, 1, 0.36, 1)",
-          willChange: "transform",
-        }}
-      />
+      {resolved.loading && (
+        <div style={{ fontSize: 13, color: "rgba(255,255,255,0.62)" }}>
+          正在解码 {item.ext.toUpperCase()} 图像...
+        </div>
+      )}
+      {!resolved.loading && resolved.error && (
+        <div style={{ fontSize: 13, color: "rgba(255,160,150,0.88)" }}>{resolved.error}</div>
+      )}
+      {resolved.src && (
+        <img
+          ref={imgRef}
+          src={resolved.src}
+          alt={item.name}
+          crossOrigin="anonymous"
+          draggable={false}
+          onLoad={handleLoad}
+          style={{
+            maxWidth: "100%",
+            maxHeight: "100%",
+            objectFit: "contain",
+            transform: `translate3d(${offset.x}px, ${offset.y}px, 0) scale(${scale}) rotate(${rotationDeg}deg)`,
+            transformOrigin: "center center",
+            transition: dragging ? "none" : "transform 150ms cubic-bezier(0.22, 1, 0.36, 1)",
+            willChange: "transform",
+          }}
+        />
+      )}
     </div>
   );
 };

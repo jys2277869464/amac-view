@@ -1,5 +1,5 @@
 ﻿#define MyAppName "Amac View"
-#define MyAppVersion "1.0.0"
+#define MyAppVersion "1.1.0"
 #define MyAppExeName "Amac View.exe"
 #define MyAppPublisher "Ainyus"
 
@@ -16,7 +16,7 @@ PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir=..\release\dist
-OutputBaseFilename=AmacView_v1.0.0_Windows_Setup
+OutputBaseFilename=AmacView_v1.1.0_Windows_Setup
 SetupIconFile=..\src-tauri\icons\icon.ico
 UninstallDisplayIcon={app}\{#MyAppExeName}
 UninstallDisplayName={#MyAppName}
@@ -32,7 +32,7 @@ Name: "zhcn"; MessagesFile: "compiler:Default.isl"
 SetupAppTitle=安装 - {#MyAppName}
 SetupWindowTitle=安装 - {#MyAppName} {#MyAppVersion}
 WelcomeLabel1=欢迎使用 {#MyAppName} 安装向导
-WelcomeLabel2=本向导将在你的电脑上安装 {#MyAppName} {#MyAppVersion} (by {#MyAppPublisher})。%n%n核心特性：%n• 资源管理器选中图片/视频/音频按空格，无框毛玻璃悬浮预览（滚轮缩放，空格/右键即收）%n• 自适应取色极简看图 + 仿 Eagle 瀑布流图库%n• 内置 FFmpeg 精确帧率逐帧拉片与视频封面预览
+WelcomeLabel2=本向导将在你的电脑上安装 {#MyAppName} {#MyAppVersion} (by {#MyAppPublisher})。%n%n核心特性：%n• 资源管理器/桌面按空格，全格式无框毛玻璃悬浮预览（图片全格式/视频/音频/TXT/Markdown/PDF/Word/文件夹）%n• 方向键切图收回精准同步桌面与文件夹选框%n• 自适应取色极简看图 + 仿 Eagle 瀑布流图库 + 内置 FFmpeg 逐帧拉片
 ButtonNext=下一步(&N) >
 ButtonBack=< 上一步(&B)
 ButtonCancel=取消

@@ -10,14 +10,14 @@
 
 <p>
   <a href="https://github.com/jys2277869464/amac-view/releases/latest">
-    <img src="https://img.shields.io/badge/Download-v1.0.0_Windows-111111?style=for-the-badge&logo=windows11&logoColor=white" alt="Download v1.0.0" />
+    <img src="https://img.shields.io/badge/Download-v1.1.0_Windows-111111?style=for-the-badge&logo=windows11&logoColor=white" alt="Download v1.1.0" />
   </a>
   <img src="https://img.shields.io/badge/Platform-Windows_10_%2F_11_(x64)-2B2D38?style=for-the-badge" alt="Platform" />
   <img src="https://img.shields.io/badge/Stack-Tauri_v2_%2B_Rust_%2B_React-E63E26?style=for-the-badge" alt="Tech Stack" />
-  <img src="https://img.shields.io/badge/RAM-~40MB_常驻-2E7D32?style=for-the-badge" alt="Lightweight" />
+  <img src="https://img.shields.io/badge/RAM-~45MB_常驻-2E7D32?style=for-the-badge" alt="Lightweight" />
 </p>
 
-[⬇️ 立即下载安装包（推荐）](https://github.com/jys2277869464/amac-view/releases/download/v1.0.0/AmacView_v1.0.0_Windows_Setup.exe) · [📦 绿色免安装版 (.zip)](https://github.com/jys2277869464/amac-view/releases/download/v1.0.0/AmacView_v1.0.0_Windows_Portable.zip) · [📋 查看全部发布版本](https://github.com/jys2277869464/amac-view/releases)
+[⬇️ 立即下载 v1.1.0 安装包（推荐）](https://github.com/jys2277869464/amac-view/releases/download/v1.1.0/AmacView_v1.1.0_Windows_Setup.exe) · [📦 v1.1.0 绿色免安装版 (.zip)](https://github.com/jys2277869464/amac-view/releases/download/v1.1.0/AmacView_v1.1.0_Windows_Portable.zip) · [📋 查看全部发布版本](https://github.com/jys2277869464/amac-view/releases)
 
 </div>
 
@@ -43,12 +43,17 @@
 
 ## ⬇️ 快速下载与安装
 
-前往 [**Releases v1.0.0 页面**](https://github.com/jys2277869464/amac-view/releases/tag/v1.0.0) 或直接点击下方直链下载：
+前往 [**Releases v1.1.0 页面**](https://github.com/jys2277869464/amac-view/releases/tag/v1.1.0) 或直接点击下方直链下载：
 
 | 版本 | 体积 | 说明 | 下载链接 |
 | :--- | :---: | :--- | :--- |
-| **标准中文安装版（推荐）** | ~61 MB | 免管理员权限一键安装，自动配置桌面快捷方式、可选开机静默托盘与 Windows「打开方式」候选，支持系统内干净卸载 | [**AmacView_v1.0.0_Windows_Setup.exe**](https://github.com/jys2277869464/amac-view/releases/download/v1.0.0/AmacView_v1.0.0_Windows_Setup.exe) |
-| **绿色免安装版** | ~82 MB | 无需安装，解压后直接双击 `Amac View.exe` 运行 | [**AmacView_v1.0.0_Windows_Portable.zip**](https://github.com/jys2277869464/amac-view/releases/download/v1.0.0/AmacView_v1.0.0_Windows_Portable.zip) |
+| **标准中文安装版（推荐）** | ~63 MB | 免管理员权限一键安装，自动配置桌面快捷方式、可选开机静默托盘与 Windows「打开方式」候选，支持系统内干净卸载 | [**AmacView_v1.1.0_Windows_Setup.exe**](https://github.com/jys2277869464/amac-view/releases/download/v1.1.0/AmacView_v1.1.0_Windows_Setup.exe) |
+| **绿色免安装版** | ~85 MB | 无需安装，解压后直接双击 `Amac View.exe` 运行 | [**AmacView_v1.1.0_Windows_Portable.zip**](https://github.com/jys2277869464/amac-view/releases/download/v1.1.0/AmacView_v1.1.0_Windows_Portable.zip) |
+
+### 🆕 v1.1.0 更新亮点
+- **全格式 macOS 级 Quick Look 补齐**：除图片/视频/音频外，现已全面支持 **TXT / 源码 / RTF（自动识别 UTF-8/UTF-16/GBK 零乱码）、Markdown（排版/源码一键切换）、PDF（离线高清多页懒渲染）、Word（`.docx` 纯 Rust 原生排版解析）以及文件夹信息卡（一键进瀑布流）**；
+- **专业图片格式全面扩容**：新增 `TIFF / PSD / PSB / HEIC / HEIF / TGA / EXR / HDR / DDS / QOI / JXL / JP2 / RAW (CR2/CR3/NEF/ARW/DNG/ORF/RW2/RAF)` 三级万能解码与缓存；
+- **切图收回精准同步选框**：在 Quick Look 中按方向键连续浏览后，按空格收回时桌面/资源管理器选框精准停留在最后浏览的文件上。
 
 > 💡 **系统要求与安装说明**：
 > - 支持 64 位 **Windows 10 / Windows 11**，内置 `WebView2Loader.dll`、`ffmpeg` 与 `ffprobe`，无需额外安装任何运行库。

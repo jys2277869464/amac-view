@@ -1,4 +1,31 @@
-export type MediaKind = "image" | "video" | "audio";
+export type MediaKind =
+  | "image"
+  | "video"
+  | "audio"
+  | "text"
+  | "markdown"
+  | "pdf"
+  | "docx"
+  | "folder"
+  | "unknown";
+
+const BROWSER_NATIVE_IMAGE_EXTS = new Set([
+  "jpg",
+  "jpeg",
+  "jfif",
+  "png",
+  "webp",
+  "gif",
+  "bmp",
+  "svg",
+  "avif",
+  "ico",
+  "cur",
+]);
+
+export function isBrowserNativeImageExt(ext: string): boolean {
+  return BROWSER_NATIVE_IMAGE_EXTS.has(ext.toLowerCase());
+}
 
 export interface MediaItem {
   /** Absolute normalized file path on disk */

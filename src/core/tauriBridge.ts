@@ -11,6 +11,39 @@ export interface VideoMetaResult {
   thumbnailPath?: string;
 }
 
+export interface TextPreviewResult {
+  content: string;
+  encoding: string;
+  totalBytes: number;
+  truncated: boolean;
+  lineCount: number;
+}
+
+export interface BinaryPreviewResult {
+  base64: string;
+  size: number;
+}
+
+export interface FolderChildPreview {
+  name: string;
+  path: string;
+  isDir: boolean;
+  kind: string;
+  size: number;
+}
+
+export interface FolderPreviewResult {
+  path: string;
+  name: string;
+  fileCount: number;
+  folderCount: number;
+  mediaCount: number;
+  totalSize: number;
+  sizeTruncated: boolean;
+  modifiedMs: number;
+  children: FolderChildPreview[];
+}
+
 export function isTauriRuntime(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 }
@@ -50,9 +83,9 @@ export async function pickFolderCmd(): Promise<DirectoryPayload | null> {
   return invoke<DirectoryPayload | null>("pick_folder");
 }
 
-export async function hideQuickLookCmd(): Promise<void> {
+export async function hideQuickLookCmd(activePath?: string | null): Promise<void> {
   if (!isTauriRuntime()) return;
-  await invoke("hide_quicklook");
+  await invoke("hide_quicklook", { activePath: activePath ?? null });
 }
 
 export async function resizeQuickLookForItemCmd(
@@ -94,6 +127,40 @@ export async function setQuickLookEnabledCmd(enabled: boolean): Promise<boolean>
 export async function getImageThumbnailCmd(path: string): Promise<string> {
   if (!isTauriRuntime()) return path;
   return invoke<string>("get_image_thumbnail", { path });
+}
+
+export async function getImagePreviewCmd(path: string): Promise<string> {
+  if (!isTauriRuntime()) return path;
+  return invoke<string>("get_image_preview", { path });
+}
+
+export async function syncExplorerSelectionCmd(
+  path: string,
+  withFocus: boolean = false,
+): Promise<boolean> {
+  if (!isTauriRuntime()) return false;
+  return invoke<boolean>("sync_explorer_selection", { path, withFocus });
+}
+
+export async function readTextPreviewCmd(path: string): Promise<TextPreviewResult> {
+  return invoke<TextPreviewResult>("read_text_preview", { path });
+}
+
+export async function readBinaryBase64Cmd(path: string): Promise<BinaryPreviewResult> {
+  return invoke<BinaryPreviewResult>("read_binary_base64", { path });
+}
+
+export async function readDocxHtmlCmd(path: string): Promise<string> {
+  return invoke<string>("read_docx_html", { path });
+}
+
+export async function inspectFolderPreviewCmd(path: string): Promise<FolderPreviewResult> {
+  return invoke<FolderPreviewResult>("inspect_folder_preview", { path });
+}
+
+export async function openWithDefaultAppCmd(path: string): Promise<void> {
+  if (!isTauriRuntime()) return;
+  await invoke("open_with_default_app", { path });
 }
 
 export async function probeVideoMetaCmd(path: string): Promise<VideoMetaResult> {
